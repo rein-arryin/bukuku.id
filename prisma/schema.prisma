@@ -1,0 +1,223 @@
+// This is your Prisma schema file.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -------------------------------------------------------------
+// 1. Tabel Organisasi (Multi-Tenant Root)
+// -------------------------------------------------------------
+model Organisasi {
+  id          String   @id @default(uuid())
+  nama_usaha  String
+  // Jenis Usaha: 'Jasa' | 'Dagang' | 'Manufaktur'
+  jenis_usaha String
+  alamat      String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  pengguna  Pengguna[]
+  coa       Coa[]
+  kontak    Kontak[]
+  pajak     Pajak[]
+  satuan    Satuan[]
+  transaksi Transaksi[]
+  jurnal    Jurnal[]
+
+  @@map("organisasi")
+}
+
+// -------------------------------------------------------------
+// 2. Tabel Pengguna (RBAC: Owner, Manager, Staff)
+// -------------------------------------------------------------
+model Pengguna {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  username      String   @unique
+  password      String // Hashed bcrypt
+  nama_lengkap  String
+  // Role: 'Owner' | 'Manager' | 'Staff'
+  role          String   @default("Owner")
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi Organisasi  @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi  Transaksi[]
+
+  @@index([id_organisasi])
+  @@map("pengguna")
+}
+
+// -------------------------------------------------------------
+// 3. Tabel Daftar Akun (Chart of Accounts)
+// -------------------------------------------------------------
+model Coa {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  kode_akun     String
+  nama_akun     String
+  // Kelompok: 'Aset' | 'Liabilitas' | 'Ekuitas' | 'Pendapatan' | 'HPP' | 'Beban'
+  kelompok_akun String
+  // Saldo Normal: 'Debit' | 'Kredit'
+  saldo_normal  String
+  saldo         Float    @default(0)
+  saldo_awal    Float    @default(0)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi    Organisasi     @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  jurnal_detail JurnalDetail[]
+
+  @@unique([id_organisasi, kode_akun])
+  @@index([id_organisasi])
+  @@map("coa")
+}
+
+// -------------------------------------------------------------
+// 4. Tabel Transaksi / Penjualan (Real-time Input Kasir & Staf)
+// -------------------------------------------------------------
+model Transaksi {
+  id              String   @id @default(uuid())
+  id_organisasi   String
+  id_pengguna     String   // id_user_input
+  id_kontak       String?
+  nomor_transaksi String
+  tanggal         DateTime @default(now())
+  // Tipe: 'Penjualan' | 'Pembelian' | 'Beban'
+  tipe            String   @default("Penjualan")
+  deskripsi       String
+  catatan         String?
+  pelanggan       String?
+  // Metode Bayar: 'Tunai' | 'QRIS' | 'Transfer Bank'
+  metode_bayar    String   @default("Tunai")
+  total_bayar     Float    @default(0)
+  total           Float    @default(0) // kompatibilitas ke belakang
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  organisasi Organisasi        @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  pengguna   Pengguna          @relation(fields: [id_pengguna], references: [id])
+  kontak     Kontak?           @relation(fields: [id_kontak], references: [id])
+  details    TransaksiDetail[]
+  jurnal     Jurnal?
+
+  @@index([id_organisasi])
+  @@map("transaksi")
+}
+
+// -------------------------------------------------------------
+// 5. Tabel Detail Item Transaksi
+// -------------------------------------------------------------
+model TransaksiDetail {
+  id             String @id @default(uuid())
+  id_transaksi   String
+  deskripsi_item String
+  kuantitas      Float  @default(1)
+  harga_satuan   Float  @default(0)
+  subtotal       Float  @default(0)
+
+  transaksi Transaksi @relation(fields: [id_transaksi], references: [id], onDelete: Cascade)
+
+  @@index([id_transaksi])
+  @@map("transaksi_detail")
+}
+
+// -------------------------------------------------------------
+// 6. Tabel Jurnal Umum (Double-Entry Bookkeeping SAK EMKM)
+// -------------------------------------------------------------
+model Jurnal {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  id_transaksi  String?  @unique
+  nomor_jurnal  String
+  tanggal       DateTime @default(now())
+  keterangan    String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi Organisasi     @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi  Transaksi?     @relation(fields: [id_transaksi], references: [id], onDelete: SetNull)
+  details    JurnalDetail[]
+
+  @@index([id_organisasi])
+  @@map("jurnal")
+}
+
+// -------------------------------------------------------------
+// 7. Tabel Rincian Jurnal (Debit & Kredit)
+// -------------------------------------------------------------
+model JurnalDetail {
+  id        String @id @default(uuid())
+  id_jurnal String
+  id_coa    String
+  debit     Float  @default(0)
+  kredit    Float  @default(0)
+
+  jurnal Jurnal @relation(fields: [id_jurnal], references: [id], onDelete: Cascade)
+  coa    Coa    @relation(fields: [id_coa], references: [id], onDelete: Cascade)
+
+  @@index([id_jurnal])
+  @@index([id_coa])
+  @@map("jurnal_detail")
+}
+
+// -------------------------------------------------------------
+// 8. Tabel Kontak (Pelanggan & Pemasok)
+// -------------------------------------------------------------
+model Kontak {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  // Tipe: 'Pelanggan' | 'Pemasok'
+  tipe          String
+  nama          String
+  kontak        String?
+  alamat        String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi Organisasi  @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi  Transaksi[]
+
+  @@index([id_organisasi])
+  @@map("kontak")
+}
+
+// -------------------------------------------------------------
+// 9. Tabel Pajak (PPN / PPh)
+// -------------------------------------------------------------
+model Pajak {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  nama_pajak    String
+  tarif_persen  Float
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+
+  @@index([id_organisasi])
+  @@map("pajak")
+}
+
+// -------------------------------------------------------------
+// 10. Tabel Satuan (Pcs, Box, Kg, dsb)
+// -------------------------------------------------------------
+model Satuan {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  nama_satuan   String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+
+  @@index([id_organisasi])
+  @@map("satuan")
+}

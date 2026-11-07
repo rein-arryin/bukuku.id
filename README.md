@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BukuKu.id - Aplikasi Pembukuan & Kasir UMKM Praktis
 
-## Getting Started
+Aplikasi pembukuan digital dan kasir modern yang dirancang khusus untuk kemudahan pemilik usaha, manajer, dan kasir UMKM (Usaha Mikro, Kecil, dan Menengah) di Indonesia.
 
-First, run the development server:
+---
+
+## 🌟 Fitur Utama BukuKu.id
+
+### 1. Peran Pengguna Sesuai Operasional Riil (RBAC)
+- **Kasir & Staf (Staff / Cashier):**
+  - Akses input transaksi penjualan langsung (*real-time input*) saat menerima pesanan pelanggan.
+  - Pilihan metode pembayaran fleksibel: **Tunai**, **QRIS**, dan **Transfer Bank**.
+  - Bebas dari kerumitan pengaturan akun akuntansi atau manajemen sistem.
+- **Pemilik Usaha (Owner):**
+  - Akses penuh memantau omzet penjualan dan rekap transaksi harian.
+  - **Ekspor & Cetak Laporan Keuangan:** Tombol 1-klik untuk mengunduh laporan ke format **Excel / CSV** dan **Cetak Ringkasan**.
+  - Manajemen tim: Menambah akun kasir dan manajer baru.
+- **Manajer (Manager):**
+  - Akses memantau laporan analitik dan rekap penjualan (*view-only*).
+
+### 2. Antarmuka Bersih & Bebas Jargon Teknis
+- Terminologi akuntansi telah disederhanakan:
+  - Menggunakan istilah **Daftar Akun** (bukan *Chart of Accounts / COA*).
+  - Menggunakan istilah **Catat Penjualan / Transaksi** (bukan *Input Journal Entry*).
+- Menghilangkan seluruh elemen debug, kode SQL, dan jargon teknis pengembang dari antarmuka pengguna.
+
+### 3. Dukungan Karakteristik 3 Jenis Usaha UMKM
+- **Jasa (Services):** Pencatatan pendapatan jasa dan biaya operasional langsung.
+- **Dagang (Retail):** Kasir penjualan toko, persediaan barang dagang, dan HPP.
+- **Manufaktur (Production):** Konversi persediaan bahan baku, tenaga kerja langsung, dan overhead pabrik (BOP).
+
+---
+
+## 🚀 Panduan Menjalankan Aplikasi
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Masuk ke folder proyek
+cd C:\Users\ACER\.gemini\antigravity\scratch\umkm-accounting
+
+# Jalankan server
+npm run start -- -p 3000
 ```
+Buka di browser: **`http://localhost:3000`**
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 🧪 Akun Demo Siap Pakai (Password: `password123`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Username | Peran | Akses di Dashboard |
+| :--- | :--- | :--- |
+| `dani_staff` | **Kasir / Staf** | Input transaksi penjualan pelanggan langsung (Real-Time POS) |
+| `budi_owner` | **Pemilik Usaha (Owner)** | Akses penuh, Rekap Penjualan, Unduh Laporan (CSV/Excel), Cetak Laporan |
+| `citra_manager`| **Manajer** | Pantau rekap penjualan & analisis (View Only) |
