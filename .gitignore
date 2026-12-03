@@ -35,3 +35,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+shell.nix
+uploads/3c31372a-08c6-4154-8bdd-fcb3f589b436/*
