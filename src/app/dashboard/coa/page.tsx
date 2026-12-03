@@ -20,7 +20,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { UserRole, JenisUsaha, KelompokAkun, SaldoNormal } from '@/lib/types';
-import DashboardNavbar from '@/components/DashboardNavbar';
+import DashboardShell from '@/components/DashboardShell';
 
 interface CoaItem {
   id: string;
@@ -563,10 +563,12 @@ export default function CoaPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-20">
-      <DashboardNavbar user={user} organisasi={organisasi} />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+    <DashboardShell
+      user={user}
+      organisasi={organisasi}
+      breadcrumbs={[{ label: 'Daftar Akun' }]}
+    >
+      <div className="space-y-6">
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm">
           <div>
@@ -947,7 +949,7 @@ export default function CoaPage() {
             </div>
           </div>
         </div>
-      </main>
+      </div>
 
       {/* MODAL: Add / Edit Account (100% Non-Accountant Friendly) */}
       {isModalOpen && (
@@ -1140,6 +1142,6 @@ export default function CoaPage() {
           </div>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

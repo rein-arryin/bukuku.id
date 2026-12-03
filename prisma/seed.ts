@@ -8,7 +8,15 @@ async function main() {
   console.log('🌱 Seeding database for BukuKu.id (UMKM Accounting & Kasir)...');
 
   // Clean existing data in reverse order of foreign keys
+  await prisma.auditTrail.deleteMany();
+  await prisma.validasiHistory.deleteMany();
+  await prisma.dokumenTransaksi.deleteMany();
+  await prisma.jurnalDetail.deleteMany();
+  await prisma.jurnal.deleteMany();
+  await prisma.transaksiDetail.deleteMany();
   await prisma.transaksi.deleteMany();
+  await prisma.barang.deleteMany();
+  await prisma.periodeAkuntansi.deleteMany();
   await prisma.satuan.deleteMany();
   await prisma.pajak.deleteMany();
   await prisma.kontak.deleteMany();

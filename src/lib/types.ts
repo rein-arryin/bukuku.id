@@ -6,6 +6,16 @@ export type KelompokAkun = 'Aset' | 'Liabilitas' | 'Ekuitas' | 'Pendapatan' | 'H
 export type SaldoNormal = 'Debit' | 'Kredit';
 export type TipeKontak = 'Pelanggan' | 'Pemasok';
 
+export type StatusTransaksi =
+  | 'Draft'
+  | 'Menunggu Validasi'
+  | 'Dikembalikan untuk Perbaikan'
+  | 'Ditolak'
+  | 'Disetujui'
+  | 'Diposting';
+
+export type StatusJurnal = 'Draft' | 'Posted';
+
 export interface TenantSessionPayload {
   userId: string;
   id_organisasi: string;
@@ -39,6 +49,15 @@ export interface CreateMemberDTO {
   role: 'Manager' | 'Staff';
 }
 
+export interface UpdateMemberDTO {
+  id: string;
+  nama_lengkap?: string;
+  username?: string;
+  role?: 'Owner' | 'Manager' | 'Staff';
+  password?: string;
+  is_active?: boolean;
+}
+
 export interface CoaDTO {
   kode_akun: string;
   nama_akun: string;
@@ -62,4 +81,34 @@ export interface PajakDTO {
 
 export interface SatuanDTO {
   nama_satuan: string;
+}
+
+export interface SystemCheckItem {
+  key: string;
+  label: string;
+  status: 'Valid' | 'Invalid';
+  reason: string;
+}
+
+export interface JournalPreviewLine {
+  id_coa: string;
+  kode_akun: string;
+  nama_akun: string;
+  kelompok_akun: string;
+  debit: number;
+  kredit: number;
+  keterangan: string;
+}
+
+export interface PurchaseLineItemInput {
+  id_barang?: string | null;
+  kode_barang?: string | null;
+  deskripsi_item: string;
+  satuan?: string;
+  kuantitas: number;
+  harga_satuan: number;
+  diskon?: number;
+  tarif_pajak?: number;
+  pajak?: number;
+  subtotal?: number;
 }

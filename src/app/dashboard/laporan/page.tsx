@@ -15,7 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { UserRole, JenisUsaha } from '@/lib/types';
-import DashboardNavbar from '@/components/DashboardNavbar';
+import DashboardShell from '@/components/DashboardShell';
 
 interface UserData {
   id: string;
@@ -303,10 +303,12 @@ export default function LaporanKeuanganPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-20">
-      <DashboardNavbar user={user} organisasi={organisasi} />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+    <DashboardShell
+      user={user}
+      organisasi={organisasi}
+      breadcrumbs={[{ label: 'Laporan Keuangan' }]}
+    >
+      <div className="space-y-6">
         {/* Header Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm">
           <div>
@@ -790,7 +792,7 @@ export default function LaporanKeuanganPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

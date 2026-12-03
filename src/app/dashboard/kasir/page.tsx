@@ -20,7 +20,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { UserRole, JenisUsaha } from '@/lib/types';
-import DashboardNavbar from '@/components/DashboardNavbar';
+import DashboardShell from '@/components/DashboardShell';
 
 interface LineItem {
   id: string;
@@ -107,14 +107,6 @@ export default function KasirPage() {
         if (!isMounted) return;
 
         if (res.ok && data.authenticated) {
-          // RBAC Check: Exclusively accessible to Staff role
-          if (data.user.role !== 'Staff') {
-            setUser(data.user);
-            setOrganisasi(data.organisasi);
-            setLoading(false);
-            return;
-          }
-
           setUser(data.user);
           setOrganisasi(data.organisasi);
           loadTodayTransactions();
@@ -394,52 +386,13 @@ export default function KasirPage() {
     );
   }
 
-  // RBAC RESTRICTION: Exclusive to Staff
-  if (user.role !== 'Staff') {
-    return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-20">
-        <DashboardNavbar user={user} organisasi={organisasi} />
-        <main className="max-w-2xl mx-auto px-4 pt-16 text-center">
-          <div className="bg-white p-8 sm:p-10 rounded-3xl border border-slate-200/80 shadow-xl space-y-5">
-            <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
-              <ShieldAlert className="w-7 h-7" />
-            </div>
-            <div>
-              <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">
-                Akses Dibatasi (RBAC)
-              </span>
-              <h2 className="text-xl font-extrabold text-slate-900 mt-2">
-                Halaman Kasir Khusus untuk Staff / Kasir
-              </h2>
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                Akun Anda memiliki hak akses <strong>{user.role}</strong>. Modul kasir operasional real-time ini dikhususkan bagi karyawan dengan role <strong>Staff / Kasir</strong> untuk melayani pesanan pelanggan.
-              </p>
-            </div>
-            <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
-              <a
-                href="/dashboard"
-                className="py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition"
-              >
-                Buka Ringkasan Usaha
-              </a>
-              <a
-                href="/dashboard/laporan"
-                className="py-2.5 px-5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition"
-              >
-                Buka Laporan Keuangan
-              </a>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-20">
-      <DashboardNavbar user={user} organisasi={organisasi} />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+    <DashboardShell
+      user={user}
+      organisasi={organisasi}
+      breadcrumbs={[{ label: 'Kasir Penjualan (POS)' }]}
+    >
+      <div className="space-y-6">
         {/* Header Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm">
           <div className="flex items-center gap-3.5">
@@ -840,7 +793,7 @@ export default function KasirPage() {
             </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

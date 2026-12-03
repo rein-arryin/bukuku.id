@@ -20,7 +20,9 @@ import {
   Trash2
 } from 'lucide-react';
 import { UserRole, JenisUsaha } from '@/lib/types';
-import DashboardNavbar from '@/components/DashboardNavbar';
+import DashboardShell from '@/components/DashboardShell';
+import EmployeeManagerSection from '@/components/EmployeeManagerSection';
+import { StatusBadge } from '@/components/StatusBadge';
 
 interface OrgData {
   id: string;
@@ -128,16 +130,14 @@ export default function DashboardPage() {
 
           loadTransactions();
 
-          // Fetch COA count
-          fetch('/api/coa')
-            .then((r) => r.json())
-            .then((coaRes) => {
-              if (coaRes.accounts) setCoaCount(coaRes.accounts.length);
-            })
-            .catch(() => {});
-
-          if (data.user.role === 'Owner') {
-            loadMembers();
+          // Fetch COA count only if allowed (Manager/Owner)
+          if (data.user.role !== 'Staff') {
+            fetch('/api/coa')
+              .then((r) => r.json())
+              .then((coaRes) => {
+                if (coaRes.accounts) setCoaCount(coaRes.accounts.length);
+              })
+              .catch(() => {});
           }
 
           setLoading(false);
@@ -427,10 +427,12 @@ export default function DashboardPage() {
   const yearOptions = ['all', '2024', '2025', '2026', '2027'];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-20">
-      <DashboardNavbar user={user} organisasi={organisasi} />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+    <DashboardShell
+      user={user}
+      organisasi={organisasi}
+      breadcrumbs={[{ label: 'Ringkasan Usaha' }]}
+    >
+      <div className="space-y-6">
         {/* Top Action & Welcome Banner */}
         <div className="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
           <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -455,13 +457,20 @@ export default function DashboardPage() {
               {/* Staff exclusively can open real-time cashier */}
               {isStaff && (
                 <>
-                  <a
-                    href="/dashboard/kasir"
+                  <Link
+                    href="/dashboard/transaksi"
                     className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-emerald-900 hover:bg-emerald-50 font-bold text-xs sm:text-sm shadow-md transition group"
                   >
                     <PlusCircle className="w-5 h-5 text-emerald-600 group-hover:scale-110 transition-transform" />
-                    Input Kasir Real-Time
-                  </a>
+                    Input Transaksi Pembelian
+                  </Link>
+                  <Link
+                    href="/dashboard/kasir"
+                    className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs border border-emerald-500/50 shadow-sm transition"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    Kasir Penjualan
+                  </Link>
                 </>
               )}
 
@@ -812,148 +821,9 @@ export default function DashboardPage() {
 
         {/* Owner-Only: User Management */}
         {isOwner && (
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">Kelola Akun Karyawan & Kasir</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Daftarkan staf kasir atau manajer yang bertugas di usaha <strong>{organisasi.nama_usaha}</strong>.
-                </p>
-              </div>
-
-              <button
-                onClick={() => setShowAddMemberModal(!showAddMemberModal)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition"
-              >
-                <PlusCircle className="w-4 h-4" />
-                {showAddMemberModal ? 'Tutup Formulir' : 'Tambah Karyawan Baru'}
-              </button>
-            </div>
-
-            {/* Form Tambah Karyawan */}
-            {showAddMemberModal && (
-              <form onSubmit={handleAddMember} className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Formulir Karyawan Baru
-                </div>
-
-                {memberError && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    {memberError}
-                  </div>
-                )}
-
-                {memberSuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                    {memberSuccess}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Rina Kasir"
-                      value={newMember.nama_lengkap}
-                      onChange={(e) => setNewMember({ ...newMember, nama_lengkap: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="rina_kasir"
-                      value={newMember.username}
-                      onChange={(e) => setNewMember({ ...newMember, username: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                    <input
-                      type="password"
-                      required
-                      placeholder="Min. 6 karakter"
-                      value={newMember.password}
-                      onChange={(e) => setNewMember({ ...newMember, password: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Peran (Role)</label>
-                    <select
-                      value={newMember.role}
-                      onChange={(e) => setNewMember({ ...newMember, role: e.target.value as 'Manager' | 'Staff' })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
-                    >
-                      <option value="Staff">Kasir / Staf (Catat Penjualan)</option>
-                      <option value="Manager">Manajer (Lihat Rekapan)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"
-                  >
-                    Simpan Karyawan
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* List Karyawan */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold">
-                    <th className="py-3 px-4">Nama Karyawan</th>
-                    <th className="py-3 px-4">Username</th>
-                    <th className="py-3 px-4">Peran</th>
-                    <th className="py-3 px-4">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {members.map((m) => (
-                    <tr key={m.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3 px-4 font-bold text-slate-900">{m.nama_lengkap}</td>
-                      <td className="py-3 px-4 text-slate-600 font-mono">@{m.username}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          m.role === 'Owner'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : m.role === 'Manager'
-                            ? 'bg-blue-50 text-blue-800 border-blue-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}>
-                          {m.role === 'Owner' && 'Pemilik Usaha'}
-                          {m.role === 'Manager' && 'Manajer'}
-                          {m.role === 'Staff' && 'Kasir / Staf'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Aktif
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <EmployeeManagerSection currentUserId={user.id} namaUsaha={organisasi.nama_usaha} />
         )}
-      </main>
+      </div>
 
       {/* MODAL: Catat Penjualan Baru (With Fixed Nominal Input) */}
       {showSalesModal && (
@@ -1131,6 +1001,6 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

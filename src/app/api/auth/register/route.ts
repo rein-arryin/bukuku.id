@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { hashPassword, signTenantToken, SESSION_COOKIE_NAME, isRequestSecure } from '@/lib/auth';
 import { JenisUsaha, RegisterDTO } from '@/lib/types';
 import { getCoaTemplateForBusinessType, DEFAULT_TAXES, DEFAULT_UNITS } from '@/lib/coa-templates';
+import { ensureOrgMasterDefaults } from '@/lib/master-defaults';
 
 export async function POST(req: NextRequest) {
   try {
@@ -113,6 +114,8 @@ export async function POST(req: NextRequest) {
 
       return { org, user, coaCount: coaTemplates.length };
     });
+
+    await ensureOrgMasterDefaults(result.org.id, jenis_usaha);
 
     // 6. Create signed JWT session with tenant context
     const token = await signTenantToken({

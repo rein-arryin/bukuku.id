@@ -23,6 +23,7 @@ const BASE_ACCOUNTS: CoaTemplateItem[] = [
   { kode_akun: '1-1004', nama_akun: 'Perlengkapan Kantor', kelompok_akun: 'Aset', saldo_normal: 'Debit', saldo: 0 },
   { kode_akun: '1-1005', nama_akun: 'Peralatan & Inventaris Usaha', kelompok_akun: 'Aset', saldo_normal: 'Debit', saldo: 0 },
   { kode_akun: '1-1006', nama_akun: 'Akumulasi Penyusutan Peralatan', kelompok_akun: 'Aset', saldo_normal: 'Kredit', saldo: 0 },
+  { kode_akun: '1-1010', nama_akun: 'PPN Masukan / Pajak Dibayar Dimuka', kelompok_akun: 'Aset', saldo_normal: 'Debit', saldo: 0 },
 
   // 2. LIABILITAS
   { kode_akun: '2-1001', nama_akun: 'Utang Usaha', kelompok_akun: 'Liabilitas', saldo_normal: 'Kredit', saldo: 0 },

@@ -25,6 +25,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
+  // 3. Role-based route guard
+  if (isDashboardPage && session) {
+    const managerOrOwnerRoutes = [
+      '/dashboard/coa',
+      '/dashboard/validasi',
+      '/dashboard/jurnal-pembelian',
+      '/dashboard/posting-jurnal',
+      '/dashboard/buku-besar',
+      '/dashboard/laporan',
+      '/dashboard/audit-trail',
+    ];
+    if (session.role === 'Staff' && managerOrOwnerRoutes.some((r) => pathname.startsWith(r))) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+    if (session.role !== 'Owner' && pathname.startsWith('/dashboard/karyawan')) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+  }
+
   return NextResponse.next();
 }
 

@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentSession } from '@/lib/auth';
+import { requireActiveSession } from '@/lib/rbac';
+import { recordAuditTrail } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
 // GET: Fetch all transactions for current tenant with details and journal entries
 export async function GET(req: NextRequest) {
   try {
-    const session = await getCurrentSession(req);
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { session, errorResponse } = await requireActiveSession(req);
+    if (errorResponse || !session) return errorResponse!;
 
     const { searchParams } = new URL(req.url);
     const month = searchParams.get('month'); // '1' - '12' or 'all'
@@ -19,6 +18,7 @@ export async function GET(req: NextRequest) {
 
     const whereClause: {
       id_organisasi: string;
+      id_pengguna?: string;
       tipe?: string;
       tanggal?: {
         gte?: Date;
@@ -27,6 +27,10 @@ export async function GET(req: NextRequest) {
     } = {
       id_organisasi: session.id_organisasi,
     };
+
+    if (session.role === 'Staff') {
+      whereClause.id_pengguna = session.userId;
+    }
 
     if (tipe && tipe !== 'all') {
       whereClause.tipe = tipe;
@@ -81,10 +85,8 @@ export async function GET(req: NextRequest) {
 // POST: Real-time transaction input (Kasir / Staff / Owner) + Automated SAK EMKM Journaling
 export async function POST(req: NextRequest) {
   try {
-    const session = await getCurrentSession(req);
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { session, errorResponse } = await requireActiveSession(req);
+    if (errorResponse || !session) return errorResponse!;
 
     const body = await req.json();
     const {
@@ -204,6 +206,9 @@ export async function POST(req: NextRequest) {
           metode_bayar,
           total_bayar: parsedTotal,
           total: parsedTotal,
+          status_transaksi: 'Diposting',
+          id_poster: session.userId,
+          tanggal_posting: today,
         },
       });
 
@@ -236,6 +241,12 @@ export async function POST(req: NextRequest) {
           nomor_jurnal,
           tanggal: today,
           keterangan: `${effectiveTipe} [${nomor_transaksi}]: ${deskripsi.trim()}`,
+          status: 'Posted',
+          jenis_jurnal: effectiveTipe === 'Penjualan' ? 'Penjualan' : 'Umum',
+          posted_by: session.nama_lengkap,
+          posted_at: today,
+          total_debit: parsedTotal,
+          total_kredit: parsedTotal,
         },
       });
 
@@ -247,14 +258,28 @@ export async function POST(req: NextRequest) {
             id_coa: debitAccount.id,
             debit: parsedTotal,
             kredit: 0,
+            keterangan: `${effectiveTipe} (${metode_bayar})`,
           },
           {
             id_jurnal: newJurnal.id,
             id_coa: creditAccount.id,
             debit: 0,
             kredit: parsedTotal,
+            keterangan: `${effectiveTipe}: ${deskripsi.trim()}`,
           },
         ],
+      });
+
+      await recordAuditTrail(tx, {
+        id_organisasi: session.id_organisasi,
+        id_pengguna: session.userId,
+        nama_pengguna: session.nama_lengkap,
+        role_pengguna: session.role,
+        aktivitas: `Catat ${effectiveTipe}`,
+        objek: nomor_transaksi,
+        id_transaksi: newTx.id,
+        id_jurnal: newJurnal.id,
+        keterangan: `${effectiveTipe} sebesar Rp ${parsedTotal.toLocaleString('id-ID')} dicatat & diposting ke jurnal ${nomor_jurnal}.`,
       });
 
       // E. Update running balances (saldo) in COA
@@ -290,13 +315,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// DELETE: Remove transaction, linked journal, and restore COA balances
+// DELETE: Remove transaction, linked journal, and restore COA balances (blocked for posted Pembelian)
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await getCurrentSession(req);
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager', 'Staff']);
+    if (errorResponse || !session) return errorResponse!;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -324,6 +347,20 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json(
         { error: 'Transaksi tidak ditemukan pada data usaha Anda.' },
         { status: 404 }
+      );
+    }
+
+    if (target.tipe === 'Pembelian' && ['Disetujui', 'Diposting', 'Menunggu Validasi'].includes(target.status_transaksi)) {
+      return NextResponse.json(
+        { error: `Transaksi pembelian berstatus "${target.status_transaksi}" tidak dapat dihapus langsung.` },
+        { status: 400 }
+      );
+    }
+
+    if (session.role === 'Staff' && target.id_pengguna !== session.userId) {
+      return NextResponse.json(
+        { error: 'Anda tidak memiliki izin menghapus transaksi milik pengguna lain.' },
+        { status: 403 }
       );
     }
 

@@ -32,6 +32,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!user.is_active || user.deleted_at) {
+      return NextResponse.json(
+        { error: 'Akun karyawan Anda telah dinonaktifkan. Hubungi Pemilik (Owner) usaha.' },
+        { status: 403 }
+      );
+    }
+
     // 2. Verify password with bcrypt
     const isPasswordValid = await verifyPassword(password, user.password);
     if (!isPasswordValid) {

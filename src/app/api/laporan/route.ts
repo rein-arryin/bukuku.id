@@ -1,23 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentSession } from '@/lib/auth';
+import { requireActiveSession } from '@/lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getCurrentSession(req);
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // RBAC: Only Owner and Manager can view financial reports
-    if (session.role === 'Staff') {
-      return NextResponse.json(
-        { error: 'Staff tidak memiliki izin untuk mengakses laporan keuangan.' },
-        { status: 403 }
-      );
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager']);
+    if (errorResponse || !session) return errorResponse!;
 
     const { searchParams } = new URL(req.url);
     const month = searchParams.get('month') || 'all';
@@ -49,12 +39,14 @@ export async function GET(req: NextRequest) {
       orderBy: { kode_akun: 'asc' },
     });
 
-    // 3. Fetch journals and details within the period
+    // 3. Fetch ONLY POSTED journals and details within the period
     const journalFilter: {
       id_organisasi: string;
+      status: string;
       tanggal?: { gte?: Date; lte?: Date };
     } = {
       id_organisasi: session.id_organisasi,
+      status: 'Posted',
     };
 
     if (dateStart && dateEnd) {
@@ -79,12 +71,14 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 4. Also fetch cumulative journal movements up to dateEnd for Balance Sheet
+    // 4. Also fetch cumulative POSTED journal movements up to dateEnd for Balance Sheet
     const cumulativeFilter: {
       id_organisasi: string;
+      status: string;
       tanggal?: { lte?: Date };
     } = {
       id_organisasi: session.id_organisasi,
+      status: 'Posted',
     };
 
     if (dateEnd) {

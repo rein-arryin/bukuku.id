@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentSession } from '@/lib/auth';
+import { requireActiveSession } from '@/lib/rbac';
 import { KelompokAkun, SaldoNormal } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -8,10 +8,8 @@ export const dynamic = 'force-dynamic';
 // GET: Fetch all Chart of Accounts for current tenant
 export async function GET(req: NextRequest) {
   try {
-    const session = await getCurrentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager']);
+    if (errorResponse || !session) return errorResponse!;
 
     const { searchParams } = new URL(req.url);
     const kelompok = searchParams.get('kelompok');
@@ -58,15 +56,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Fetch journal details up to dateEnd to calculate dynamic balances
+    // Fetch ONLY POSTED journal details up to dateEnd to calculate dynamic balances
     const journalFilter: {
       jurnal: {
         id_organisasi: string;
+        status: string;
         tanggal?: { lte?: Date; gte?: Date };
       };
     } = {
       jurnal: {
         id_organisasi: session.id_organisasi,
+        status: 'Posted',
       },
     };
 
@@ -131,17 +131,8 @@ export async function GET(req: NextRequest) {
 // POST: Create a new account for current tenant
 export async function POST(req: NextRequest) {
   try {
-    const session = await getCurrentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (session.role === 'Staff') {
-      return NextResponse.json(
-        { error: 'Staff tidak memiliki wewenang untuk menambah akun pada Bagan Akun (COA).' },
-        { status: 403 }
-      );
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager']);
+    if (errorResponse || !session) return errorResponse!;
 
     const body = await req.json();
     const { kode_akun, nama_akun, kelompok_akun, saldo_normal, saldo_awal } = body;
@@ -218,17 +209,8 @@ export async function POST(req: NextRequest) {
 // PUT: Update an existing account for current tenant
 export async function PUT(req: NextRequest) {
   try {
-    const session = await getCurrentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (session.role === 'Staff') {
-      return NextResponse.json(
-        { error: 'Staff tidak memiliki wewenang untuk mengubah akun pada Bagan Akun (COA).' },
-        { status: 403 }
-      );
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager']);
+    if (errorResponse || !session) return errorResponse!;
 
     const body = await req.json();
     const { id, kode_akun, nama_akun, kelompok_akun, saldo_normal, saldo_awal } = body;
@@ -319,17 +301,8 @@ export async function PUT(req: NextRequest) {
 // DELETE: Delete an account for current tenant
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await getCurrentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (session.role === 'Staff') {
-      return NextResponse.json(
-        { error: 'Staff tidak memiliki wewenang untuk menghapus akun pada Bagan Akun (COA).' },
-        { status: 403 }
-      );
-    }
+    const { session, errorResponse } = await requireActiveSession(req, ['Owner', 'Manager']);
+    if (errorResponse || !session) return errorResponse!;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

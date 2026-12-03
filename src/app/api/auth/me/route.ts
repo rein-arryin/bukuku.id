@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { SESSION_COOKIE_NAME } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
+import { ensureOrgMasterDefaults } from '@/lib/master-defaults';
+import { JenisUsaha } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,9 +46,9 @@ export async function GET(req: NextRequest) {
 
     // If user no longer exists in DB (e.g. database was reset or re-seeded)
     // We MUST clear the stale JWT cookie so middleware will not bounce the user back to /dashboard!
-    if (!user || !user.organisasi) {
+    if (!user || !user.organisasi || !user.is_active || user.deleted_at) {
       const response = NextResponse.json(
-        { authenticated: false, error: 'Pengguna atau organisasi tidak ditemukan dalam database.' },
+        { authenticated: false, error: 'Akun tidak ditemukan atau telah dinonaktifkan.' },
         { status: 401 }
       );
       response.cookies.set({
@@ -57,6 +59,8 @@ export async function GET(req: NextRequest) {
       });
       return response;
     }
+
+    await ensureOrgMasterDefaults(user.id_organisasi, user.organisasi.jenis_usaha as JenisUsaha);
 
     return NextResponse.json({
       authenticated: true,

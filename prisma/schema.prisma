@@ -23,13 +23,18 @@ model Organisasi {
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  pengguna  Pengguna[]
-  coa       Coa[]
-  kontak    Kontak[]
-  pajak     Pajak[]
-  satuan    Satuan[]
-  transaksi Transaksi[]
-  jurnal    Jurnal[]
+  pengguna           Pengguna[]
+  coa                Coa[]
+  kontak             Kontak[]
+  pajak              Pajak[]
+  satuan             Satuan[]
+  barang             Barang[]
+  periode_akuntansi  PeriodeAkuntansi[]
+  transaksi          Transaksi[]
+  dokumen_transaksi  DokumenTransaksi[]
+  jurnal             Jurnal[]
+  validasi_history   ValidasiHistory[]
+  audit_trail        AuditTrail[]
 
   @@map("organisasi")
 }
@@ -38,18 +43,24 @@ model Organisasi {
 // 2. Tabel Pengguna (RBAC: Owner, Manager, Staff)
 // -------------------------------------------------------------
 model Pengguna {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   id_organisasi String
-  username      String   @unique
+  username      String    @unique
   password      String // Hashed bcrypt
   nama_lengkap  String
   // Role: 'Owner' | 'Manager' | 'Staff'
-  role          String   @default("Owner")
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  role          String    @default("Owner")
+  is_active     Boolean   @default(true)
+  deleted_at    DateTime?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
 
-  organisasi Organisasi  @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
-  transaksi  Transaksi[]
+  organisasi          Organisasi        @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi           Transaksi[]
+  transaksi_validasi  Transaksi[]       @relation("TransaksiValidator")
+  transaksi_posting   Transaksi[]       @relation("TransaksiPoster")
+  validasi_history    ValidasiHistory[]
+  audit_trail         AuditTrail[]
 
   @@index([id_organisasi])
   @@map("pengguna")
@@ -72,8 +83,9 @@ model Coa {
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
-  organisasi    Organisasi     @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
-  jurnal_detail JurnalDetail[]
+  organisasi        Organisasi     @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  jurnal_detail     JurnalDetail[]
+  barang_persediaan Barang[]
 
   @@unique([id_organisasi, kode_akun])
   @@index([id_organisasi])
@@ -81,34 +93,57 @@ model Coa {
 }
 
 // -------------------------------------------------------------
-// 4. Tabel Transaksi / Penjualan (Real-time Input Kasir & Staf)
+// 4. Tabel Transaksi (Penjualan & Pembelian dengan Workflow Validasi)
 // -------------------------------------------------------------
 model Transaksi {
-  id              String   @id @default(uuid())
-  id_organisasi   String
-  id_pengguna     String   // id_user_input
-  id_kontak       String?
-  nomor_transaksi String
-  tanggal         DateTime @default(now())
+  id                      String    @id @default(uuid())
+  id_organisasi           String
+  id_pengguna             String // id_user_input
+  id_kontak               String?
+  nomor_transaksi         String
+  nomor_faktur            String?
+  tanggal                 DateTime  @default(now())
+  tanggal_jatuh_tempo     DateTime?
   // Tipe: 'Penjualan' | 'Pembelian' | 'Beban'
-  tipe            String   @default("Penjualan")
-  deskripsi       String
-  catatan         String?
-  pelanggan       String?
-  // Metode Bayar: 'Tunai' | 'QRIS' | 'Transfer Bank'
-  metode_bayar    String   @default("Tunai")
-  total_bayar     Float    @default(0)
-  total           Float    @default(0) // kompatibilitas ke belakang
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+  tipe                    String    @default("Penjualan")
+  deskripsi               String
+  catatan                 String?
+  pelanggan               String?
+  // Metode Bayar: 'Tunai' | 'QRIS' | 'Transfer Bank' | 'Kredit'
+  metode_bayar            String    @default("Tunai")
+  status_pembayaran       String    @default("Lunas") // 'Lunas' | 'Belum Lunas' | 'Sebagian'
+  jenis_pembelian         String    @default("Tunai") // 'Tunai' | 'Kredit'
+  subtotal_sebelum_diskon Float     @default(0)
+  total_diskon            Float     @default(0)
+  total_pajak             Float     @default(0)
+  biaya_tambahan          Float     @default(0)
+  total_bayar             Float     @default(0)
+  total                   Float     @default(0) // kompatibilitas ke belakang
+  // Status: 'Draft' | 'Menunggu Validasi' | 'Dikembalikan untuk Perbaikan' | 'Ditolak' | 'Disetujui' | 'Diposting'
+  status_transaksi        String    @default("Diposting")
+  tanggal_pengajuan       DateTime?
+  id_validator            String?
+  tanggal_validasi        DateTime?
+  catatan_validasi        String?
+  id_poster               String?
+  tanggal_posting         DateTime?
+  created_at              DateTime  @default(now())
+  updated_at              DateTime  @updatedAt
 
-  organisasi Organisasi        @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
-  pengguna   Pengguna          @relation(fields: [id_pengguna], references: [id])
-  kontak     Kontak?           @relation(fields: [id_kontak], references: [id])
-  details    TransaksiDetail[]
-  jurnal     Jurnal?
+  organisasi       Organisasi         @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  pengguna         Pengguna           @relation(fields: [id_pengguna], references: [id])
+  validator        Pengguna?          @relation("TransaksiValidator", fields: [id_validator], references: [id], onDelete: SetNull)
+  poster           Pengguna?          @relation("TransaksiPoster", fields: [id_poster], references: [id], onDelete: SetNull)
+  kontak           Kontak?            @relation(fields: [id_kontak], references: [id])
+  details          TransaksiDetail[]
+  dokumen          DokumenTransaksi[]
+  jurnal           Jurnal?
+  validasi_history ValidasiHistory[]
+  audit_trail      AuditTrail[]
 
   @@index([id_organisasi])
+  @@index([id_organisasi, status_transaksi])
+  @@index([id_organisasi, nomor_faktur])
   @@map("transaksi")
 }
 
@@ -116,16 +151,24 @@ model Transaksi {
 // 5. Tabel Detail Item Transaksi
 // -------------------------------------------------------------
 model TransaksiDetail {
-  id             String @id @default(uuid())
+  id             String  @id @default(uuid())
   id_transaksi   String
+  id_barang      String?
+  kode_barang    String?
   deskripsi_item String
-  kuantitas      Float  @default(1)
-  harga_satuan   Float  @default(0)
-  subtotal       Float  @default(0)
+  satuan         String? @default("Pcs")
+  kuantitas      Float   @default(1)
+  harga_satuan   Float   @default(0)
+  diskon         Float   @default(0)
+  tarif_pajak    Float   @default(0)
+  pajak          Float   @default(0)
+  subtotal       Float   @default(0)
 
   transaksi Transaksi @relation(fields: [id_transaksi], references: [id], onDelete: Cascade)
+  barang    Barang?   @relation(fields: [id_barang], references: [id], onDelete: SetNull)
 
   @@index([id_transaksi])
+  @@index([id_barang])
   @@map("transaksi_detail")
 }
 
@@ -133,20 +176,35 @@ model TransaksiDetail {
 // 6. Tabel Jurnal Umum (Double-Entry Bookkeeping SAK EMKM)
 // -------------------------------------------------------------
 model Jurnal {
-  id            String   @id @default(uuid())
-  id_organisasi String
-  id_transaksi  String?  @unique
-  nomor_jurnal  String
-  tanggal       DateTime @default(now())
-  keterangan    String
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  id             String    @id @default(uuid())
+  id_organisasi  String
+  id_transaksi   String?   @unique
+  id_periode     String?
+  nomor_jurnal   String
+  tanggal        DateTime  @default(now())
+  keterangan     String
+  // Status: 'Draft' | 'Posted'
+  status         String    @default("Posted")
+  // Jenis: 'Umum' | 'Pembelian' | 'Penjualan' | 'Penyesuaian' | 'Pembalik'
+  jenis_jurnal   String    @default("Umum")
+  jurnal_asal_id String?
+  aturan_jurnal  String?
+  catatan        String?
+  posted_by      String?
+  posted_at      DateTime?
+  total_debit    Float     @default(0)
+  total_kredit   Float     @default(0)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
 
-  organisasi Organisasi     @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
-  transaksi  Transaksi?     @relation(fields: [id_transaksi], references: [id], onDelete: SetNull)
-  details    JurnalDetail[]
+  organisasi  Organisasi        @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi   Transaksi?        @relation(fields: [id_transaksi], references: [id], onDelete: SetNull)
+  periode     PeriodeAkuntansi? @relation(fields: [id_periode], references: [id], onDelete: SetNull)
+  details     JurnalDetail[]
+  audit_trail AuditTrail[]
 
   @@index([id_organisasi])
+  @@index([id_organisasi, status])
   @@map("jurnal")
 }
 
@@ -154,11 +212,12 @@ model Jurnal {
 // 7. Tabel Rincian Jurnal (Debit & Kredit)
 // -------------------------------------------------------------
 model JurnalDetail {
-  id        String @id @default(uuid())
-  id_jurnal String
-  id_coa    String
-  debit     Float  @default(0)
-  kredit    Float  @default(0)
+  id         String  @id @default(uuid())
+  id_jurnal  String
+  id_coa     String
+  debit      Float   @default(0)
+  kredit     Float   @default(0)
+  keterangan String?
 
   jurnal Jurnal @relation(fields: [id_jurnal], references: [id], onDelete: Cascade)
   coa    Coa    @relation(fields: [id_coa], references: [id], onDelete: Cascade)
@@ -179,6 +238,7 @@ model Kontak {
   nama          String
   kontak        String?
   alamat        String?
+  is_active     Boolean  @default(true)
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
@@ -220,4 +280,128 @@ model Satuan {
 
   @@index([id_organisasi])
   @@map("satuan")
+}
+
+// -------------------------------------------------------------
+// 11. Tabel Master Barang (Item Terdaftar untuk Pembelian/Persediaan)
+// -------------------------------------------------------------
+model Barang {
+  id                String   @id @default(uuid())
+  id_organisasi     String
+  kode_barang       String
+  nama_barang       String
+  satuan            String   @default("Pcs")
+  harga_beli        Float    @default(0)
+  stok              Float    @default(0)
+  is_active         Boolean  @default(true)
+  id_coa_persediaan String?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  organisasi        Organisasi        @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  coa_persediaan    Coa?              @relation(fields: [id_coa_persediaan], references: [id], onDelete: SetNull)
+  transaksi_details TransaksiDetail[]
+
+  @@unique([id_organisasi, kode_barang])
+  @@index([id_organisasi])
+  @@map("barang")
+}
+
+// -------------------------------------------------------------
+// 12. Tabel Periode Akuntansi
+// -------------------------------------------------------------
+model PeriodeAkuntansi {
+  id              String   @id @default(uuid())
+  id_organisasi   String
+  nama_periode    String
+  bulan           Int
+  tahun           Int
+  tanggal_mulai   DateTime
+  tanggal_selesai DateTime
+  // Status: 'Terbuka' | 'Ditutup'
+  status          String   @default("Terbuka")
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  jurnal     Jurnal[]
+
+  @@unique([id_organisasi, bulan, tahun])
+  @@index([id_organisasi])
+  @@map("periode_akuntansi")
+}
+
+// -------------------------------------------------------------
+// 13. Tabel Dokumen Pendukung Transaksi
+// -------------------------------------------------------------
+model DokumenTransaksi {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  id_transaksi  String
+  jenis_dokumen String   @default("Faktur Pembelian")
+  nama_file     String
+  mime_type     String
+  ukuran_file   Int
+  file_path     String
+  uploaded_by   String?
+  created_at    DateTime @default(now())
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi  Transaksi  @relation(fields: [id_transaksi], references: [id], onDelete: Cascade)
+
+  @@index([id_organisasi])
+  @@index([id_transaksi])
+  @@map("dokumen_transaksi")
+}
+
+// -------------------------------------------------------------
+// 14. Tabel Riwayat Validasi & Persetujuan Transaksi
+// -------------------------------------------------------------
+model ValidasiHistory {
+  id              String   @id @default(uuid())
+  id_organisasi   String
+  id_transaksi    String
+  id_pengguna     String
+  nama_pengguna   String
+  role_pengguna   String
+  tindakan        String
+  catatan         String?
+  hasil_cek_sistem Json?
+  created_at      DateTime @default(now())
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  transaksi  Transaksi  @relation(fields: [id_transaksi], references: [id], onDelete: Cascade)
+  pengguna   Pengguna   @relation(fields: [id_pengguna], references: [id], onDelete: Cascade)
+
+  @@index([id_organisasi])
+  @@index([id_transaksi])
+  @@map("validasi_history")
+}
+
+// -------------------------------------------------------------
+// 15. Tabel Audit Trail (Immutable Activity Log)
+// -------------------------------------------------------------
+model AuditTrail {
+  id            String   @id @default(uuid())
+  id_organisasi String
+  id_pengguna   String?
+  nama_pengguna String
+  role_pengguna String
+  aktivitas     String
+  objek         String
+  id_transaksi  String?
+  id_jurnal     String?
+  keterangan    String
+  metadata      Json?
+  created_at    DateTime @default(now())
+
+  organisasi Organisasi @relation(fields: [id_organisasi], references: [id], onDelete: Cascade)
+  pengguna   Pengguna?  @relation(fields: [id_pengguna], references: [id], onDelete: SetNull)
+  transaksi  Transaksi? @relation(fields: [id_transaksi], references: [id], onDelete: SetNull)
+  jurnal     Jurnal?    @relation(fields: [id_jurnal], references: [id], onDelete: SetNull)
+
+  @@index([id_organisasi])
+  @@index([id_transaksi])
+  @@index([created_at])
+  @@map("audit_trail")
 }
