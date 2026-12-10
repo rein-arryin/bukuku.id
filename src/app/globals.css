@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-plus-jakarta-sans), 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Page transitions (opacity + subtle translateY for GPU smoothness) */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition-root {
+  animation: pageFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  /*
+   * Jangan tambahkan `will-change: transform` atau fill-mode `both` di sini.
+   * Keduanya membuat elemen ini menjadi containing block untuk `position: fixed`,
+   * sehingga modal `fixed inset-0` di dalam halaman akan ter-center di tengah
+   * dokumen (bukan viewport) dan meleset saat jendela diperkecil.
+   */
+}
+
+html.page-leaving .page-transition-root {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* Hero text reveal (overflow-hidden mask + translateY 100% -> 0) */
+@keyframes heroTextReveal {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.hero-reveal-line-1 {
+  display: inline-block;
+  animation: heroTextReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+}
+
+.hero-reveal-line-2 {
+  display: inline-block;
+  animation: heroTextReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.55s both;
+}
+
+/* Hero description sentence fade-in (starts after title finishes) */
+@keyframes heroSentenceFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-sentence-1 {
+  display: inline-block;
+  animation: heroSentenceFade 0.5s ease-out 1.15s both;
+}
+
+.hero-sentence-2 {
+  display: inline-block;
+  animation: heroSentenceFade 0.5s ease-out 1.35s both;
+}
+
+@keyframes liveDotPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+}
+
+.live-dot-pulse {
+  animation: liveDotPulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .page-transition-root,
+  .hero-reveal-line-1,
+  .hero-reveal-line-2,
+  .hero-sentence-1,
+  .hero-sentence-2,
+  .live-dot-pulse {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Custom scrollbars and styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
